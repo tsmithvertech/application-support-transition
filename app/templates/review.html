@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+{% set inp = "border rounded px-1 py-0.5" %}
+<h1 class="text-lg font-semibold mb-3">Review queue</h1>
+<div class="space-y-4">
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Source conflicts ({{ q.conflicts|length }})</h2>
+  {% for x in q.conflicts %}
+  <form method="post" action="/review/conflicts/{{ x.id }}" class="border-t py-2 flex flex-wrap gap-3 items-center">
+    <span>{% if x.customer_id in q.customers %}<a class="underline" href="/customers/{{ x.customer_id }}">{{ q.customers[x.customer_id].name }}</a>{% endif %} · <b>{{ x.field }}</b></span>
+    {% if is_editor(user) %}
+    <button name="choice" value="a" class="border rounded px-2 py-0.5">Use “{{ x.value_a }}” <span class="text-xs text-slate-500">({{ x.source_a }})</span></button>
+    <button name="choice" value="b" class="border rounded px-2 py-0.5">Use “{{ x.value_b }}” <span class="text-xs text-slate-500">({{ x.source_b }})</span></button>
+    {% else %}<span>“{{ x.value_a }}” vs “{{ x.value_b }}”</span>{% endif %}
+  </form>
+  {% else %}<p class="text-slate-500">None.</p>{% endfor %}
+</section>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Scope undecided ({{ q.undecided|length }}) <span class="text-slate-500 font-normal">· left out of the burndown until decided</span></h2>
+  {% for c in q.undecided %}
+  <form method="post" action="/review/scope/{{ c.id }}" class="border-t py-1 flex flex-wrap gap-2 items-center">
+    <a class="underline w-64" href="/customers/{{ c.id }}">{{ c.name }}</a>
+    {% if is_editor(user) %}
+    <select name="scope" class="{{ inp }}"><option value="in">in</option><option value="out">out</option></select>
+    <input name="reason" placeholder="Reason" class="{{ inp }} w-64"><button class="underline">Decide</button>
+    {% endif %}
+    {% if c.flags %}<span class="text-amber-700 text-xs">{{ c.flags|map('label')|join(', ') }}</span>{% endif %}
+  </form>
+  {% else %}<p class="text-slate-500">None.</p>{% endfor %}
+</section>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Unmatched import names ({{ q.unmatched|length }})</h2>
+  {% for u in q.unmatched %}
+  <div class="border-t py-1 flex flex-wrap gap-2 items-center">
+    <span class="w-64">“{{ u.raw_name }}” <span class="text-xs text-slate-500">({{ u.kind }})</span></span>
+    {% if is_editor(user) %}
+    <form method="post" action="/review/unmatched/{{ u.id }}" class="flex gap-1">
+      <select name="customer_id" class="{{ inp }}">{% for cid, c in q.customers.items() %}<option value="{{ cid }}">{{ c.name }}</option>{% endfor %}</select>
+      <button class="underline">Map as alias</button></form>
+    <form method="post" action="/review/unmatched/{{ u.id }}/dismiss"><button class="underline text-slate-500">Dismiss</button></form>
+    {% endif %}
+  </div>
+  {% else %}<p class="text-slate-500">None.</p>{% endfor %}
+</section>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Stale balances (older than {{ q.stale_days }} days) ({{ q.stale|length }})</h2>
+  {% for c, a in q.stale %}<div class="border-t py-1"><a class="underline" href="/customers/{{ c.id }}?tab=agreements">{{ c.name }}</a> · PO {{ a.po_number or '—' }} · balance as of {{ a.balance_as_of|date }}</div>
+  {% else %}<p class="text-slate-500">None.</p>{% endfor %}
+</section>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Customers with unverified key fields ({{ q.unverified|length }})</h2>
+  {% for c, n in q.unverified %}<div class="border-t py-1"><a class="underline" href="/customers/{{ c.id }}">{{ c.name }}</a> · {{ n }} to confirm</div>
+  {% else %}<p class="text-slate-500">None.</p>{% endfor %}
+</section>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Exception requests awaiting Tim ({{ q.exceptions|length }})</h2>
+  {% for e in q.exceptions %}<div class="border-t py-1">{{ e.requester or '' }}: {{ e.scope or '' }}</div>
+  {% else %}<p class="text-slate-500">None. (The exceptions workflow is Phase 3.)</p>{% endfor %}
+</section>
+</div>
+{% endblock %}

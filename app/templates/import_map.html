@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-lg font-semibold mb-1">Map columns: {{ run.file_name }}</h1>
+<p class="text-slate-600 mb-3">Source: {{ run.source }}. Pick the sheet and header row, then match each field to a column. The mapping is saved for next time.</p>
+
+<form method="get" class="flex gap-3 items-end mb-3">
+  <label>Sheet <select name="sheet" class="border rounded px-1 py-1">{% for s in sheets %}<option value="{{ s }}" {{ 'selected' if s == sheet }}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Header row <input type="number" min="1" name="header_row" value="{{ header_row }}" class="border rounded px-1 py-1 w-16"></label>
+  <button class="underline">Reload columns</button>
+</form>
+
+<form method="post" class="bg-white rounded shadow p-4 mb-4">
+  <input type="hidden" name="sheet" value="{{ sheet }}"><input type="hidden" name="header_row" value="{{ header_row }}">
+  <div class="grid grid-cols-2 gap-3 max-w-2xl">
+  {% for f, label, req in targets %}
+    <label>{{ label }}{% if req %} <span class="text-red-600">*</span>{% endif %}
+      <select name="map_{{ f }}" class="border rounded px-1 py-1 w-full">
+        <option value=""></option>
+        {% for h in headers %}<option value="{{ h }}" {{ 'selected' if mapping.get(f) == h }}>{{ h }}</option>{% endfor %}
+      </select></label>
+  {% endfor %}
+  </div>
+  <button class="mt-3 bg-slate-900 text-white rounded px-3 py-1.5">Preview (dry run)</button>
+</form>
+
+<h2 class="font-semibold mb-1">First rows</h2>
+<div class="overflow-x-auto bg-white rounded shadow"><table class="text-left text-xs">
+  <tr>{% for h in headers %}<th class="p-1">{{ h }}</th>{% endfor %}</tr>
+  {% for r in sample %}<tr class="border-t">{% for h in headers %}<td class="p-1">{{ r[h] }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endblock %}

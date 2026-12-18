@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Real exports, snapshots and the database never go in the repo
+data/
+*.db
+*.sqlite
+*.xlsx
+*.csv
+*.zip
+.env

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Support Conversion Tracker{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 text-sm">
+{% if user %}
+<nav class="bg-slate-900 text-slate-100 px-4 py-2 flex items-center gap-5">
+  <span class="font-semibold">Support Conversion Tracker</span>
+  <a href="/portfolio" class="hover:underline">Portfolio</a>
+  <a href="/review" class="hover:underline">Review queue</a>
+  {% if is_editor(user) %}<a href="/imports" class="hover:underline">Imports</a>{% endif %}
+  {% if user.role == 'admin' %}<a href="/settings" class="hover:underline">Settings</a>{% endif %}
+  <span class="ml-auto text-slate-400">{{ user.display_name }} ({{ user.role }})</span>
+  <form method="post" action="/logout"><button class="underline">Sign out</button></form>
+</nav>
+{% endif %}
+<main class="max-w-screen-xl mx-auto p-4">
+  {% for kind, msg in flashes %}
+  <div class="mb-3 rounded px-3 py-2 break-all {{ 'bg-red-100 text-red-800' if kind == 'error' else 'bg-blue-100 text-blue-900' }}">{{ msg }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

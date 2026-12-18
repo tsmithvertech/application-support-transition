@@ -1,0 +1,21 @@
+{# Value with a (confirm) tag when the field is not verified. vs = set of verified (type, id, field). #}
+{% macro cv(value, vs, et, id, field) -%}
+  {%- if value is none or value == '' -%}<span class="text-slate-400">&mdash;</span>
+  {%- else -%}{{ value }}{% if (et, id, field) not in vs %} <span class="text-amber-600 text-xs">(confirm)</span>{% endif %}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro verify_btn(cid, et, id, field, tab) -%}
+<form method="post" action="/customers/{{ cid }}/verify" class="inline">
+  <input type="hidden" name="et" value="{{ et }}"><input type="hidden" name="eid" value="{{ id }}">
+  <input type="hidden" name="field" value="{{ field }}"><input type="hidden" name="tab" value="{{ tab }}">
+  <button class="text-xs text-blue-700 underline">verify</button>
+</form>
+{%- endmacro %}
+
+{% macro select(name, options, current, blank=True) -%}
+<select name="{{ name }}" class="border rounded px-1 py-0.5">
+  {% if blank %}<option value=""></option>{% endif %}
+  {% for k, label in options %}<option value="{{ k }}" {{ 'selected' if k == current }}>{{ label }}</option>{% endfor %}
+</select>
+{%- endmacro %}

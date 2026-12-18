@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+{% set inp = "border rounded px-1 py-0.5" %}
+<h1 class="text-lg font-semibold mb-3">Settings</h1>
+
+<form method="post" action="/settings" class="bg-white rounded shadow p-4 mb-4 space-y-2">
+  <h2 class="font-semibold">Dates, policies and price book</h2>
+  <p class="text-slate-500">Empty means undecided. Offers read “not computable” and sending stays blocked until these are entered.</p>
+  {% for key, label, _ in defs %}
+  <label class="block">{{ label }}
+    {% if key in ('named_accounts', 'price_book') %}<textarea name="{{ key }}" rows="4" class="{{ inp }} w-full font-mono">{{ values[key] }}</textarea>
+    {% else %}<input name="{{ key }}" value="{{ values[key] }}" class="{{ inp }} w-full">{% endif %}</label>
+  {% endfor %}
+  <button class="bg-slate-900 text-white rounded px-3 py-1.5">Save settings</button>
+</form>
+
+<section class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Users and roles</h2>
+  <table class="w-full text-left mb-4">
+    <thead class="text-xs uppercase text-slate-600"><tr><th>Name</th><th>Email</th><th>Role</th><th>Sees all (sales)</th><th>Migration edit</th><th>Active</th><th>New link</th><th></th></tr></thead>
+    {% for u in users %}
+    <tr class="border-t"><form method="post" action="/settings/users/{{ u.id }}">
+      <td class="py-1">{{ u.display_name }}</td><td>{{ u.email }}</td>
+      <td><select name="role" class="{{ inp }}">{% for r in roles %}<option {{ 'selected' if r == u.role }}>{{ r }}</option>{% endfor %}</select></td>
+      <td><input type="checkbox" name="sees_all" value="1" {{ 'checked' if u.sees_all }}></td>
+      <td><input type="checkbox" name="can_edit_migration" value="1" {{ 'checked' if u.can_edit_migration }}></td>
+      <td><input type="checkbox" name="active" value="1" {{ 'checked' if u.active }}></td>
+      <td><input type="checkbox" name="reset_link" value="1">{% if not u.pw_hash %} <span class="text-amber-700 text-xs">no password yet</span>{% endif %}</td>
+      <td><button class="underline">Save</button></td></form></tr>
+    {% endfor %}
+  </table>
+  <h3 class="font-semibold">Add user</h3>
+  <p class="text-slate-500 mb-1">Creates a named account and shows a one-time setup link (valid 3 days). Pass it on yourself; the app never emails credentials.</p>
+  <form method="post" action="/settings/users" class="flex flex-wrap gap-2">
+    <input name="display_name" placeholder="Display name (as it appears as rep or PM)" required class="{{ inp }} w-72">
+    <input name="email" type="email" placeholder="Email" required class="{{ inp }}">
+    <select name="role" class="{{ inp }}">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
+    <button class="bg-slate-900 text-white rounded px-3 py-1">Create</button>
+  </form>
+</section>
+{% endblock %}

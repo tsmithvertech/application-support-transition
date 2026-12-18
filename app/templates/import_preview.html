@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-lg font-semibold mb-1">Dry run: {{ run.file_name }}</h1>
+<p class="mb-3 text-slate-600">Nothing has been written. Rows to add: <b>{{ counts.added }}</b> · fields to change: <b>{{ counts.changed }}</b> · conflicts: <b>{{ counts.conflicts }}</b> · no match: <b>{{ counts.unmatched }}</b> · errors: <b>{{ counts.errors }}</b> · flagged customers: <b>{{ counts.flagged }}</b></p>
+<div class="flex gap-3 mb-4">
+  <form method="post" action="/imports/{{ run.id }}/commit"><button class="bg-slate-900 text-white rounded px-3 py-1.5">Commit import</button></form>
+  <a class="underline self-center" href="/imports/{{ run.id }}/map">Back to mapping</a>
+</div>
+
+<div class="space-y-4">
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">To add ({{ report.adds|length }})</h2>
+  <div class="max-h-64 overflow-auto">{% for a in report.adds %}<div>{{ a.entity }}: {{ a.key }}{% if a.customer %} <span class="text-slate-500">({{ a.customer }})</span>{% endif %}</div>{% endfor %}</div></section>
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">To change ({{ report.changes|length }})</h2>
+  <div class="max-h-64 overflow-auto">{% for c in report.changes %}<div>{{ c.entity }} {{ c.key }} · {{ c.field }}: {{ c.old }} &rarr; {{ c.new }}</div>{% endfor %}</div></section>
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">Conflicts with existing values ({{ report.conflicts|length }})</h2>
+  {% for c in report.conflicts %}<div>{{ c.customer }} · {{ c.field }}</div>{% endfor %}</section>
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">No match, sent to review queue ({{ report.unmatched|length }})</h2>
+  {% for u in report.unmatched %}<div>{{ u.name }}</div>{% endfor %}</section>
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">Flagged customers ({{ report.flagged|length }})</h2>
+  {% for f in report.flagged %}<div>{{ f.customer }}: {{ f.flags|map('label')|join(', ') }}</div>{% endfor %}</section>
+<section class="bg-white rounded shadow p-3"><h2 class="font-semibold">Errors ({{ report.errors|length }})</h2>
+  {% for e in report.errors %}<div class="text-red-700">row {{ e.row }}: {{ e.error }}</div>{% endfor %}</section>
+</div>
+{% endblock %}

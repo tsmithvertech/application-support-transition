@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import select %}
+{% block content %}
+<div class="flex items-center justify-between mb-3">
+  <h1 class="text-lg font-semibold">Portfolio <span class="text-slate-500 font-normal">({{ rows|length }})</span></h1>
+  <div class="space-x-3">
+    <a class="underline" href="/portfolio/export?fmt=csv&{{ qs }}">CSV</a>
+    <a class="underline" href="/portfolio/export?fmt=xlsx&{{ qs }}">XLSX</a>
+  </div>
+</div>
+
+<form method="get" class="flex flex-wrap gap-2 items-end bg-white p-3 rounded shadow mb-3">
+  <label>Search<br><input name="q" value="{{ f.q }}" class="border rounded px-1 py-0.5"></label>
+  <label>Scope<br>{{ select('scope', [('in','in'),('out','out'),('undecided','undecided')], f.scope) }}</label>
+  <label>Tier<br>{{ select('tier', TIERS.items()|list, f.tier) }}</label>
+  <label>Path<br>{{ select('path', PATHS.items()|list, f.path) }}</label>
+  <label>Stage<br>{{ select('stage', STAGES, f.stage) }}</label>
+  <label>Hold<br>{{ select('hold', [('yes','on hold'),('no','not on hold')], f.hold) }}</label>
+  <label>Rep<br><input name="rep" value="{{ f.rep }}" class="border rounded px-1 py-0.5 w-28"></label>
+  <button class="bg-slate-900 text-white rounded px-3 py-1">Filter</button>
+  <a href="/portfolio" class="underline">Clear</a>
+</form>
+
+<div class="flex flex-wrap gap-4 mb-3 items-center">
+  {% if views %}<span class="text-slate-500">Saved views:</span>
+    {% for name, vqs in views %}<a class="underline" href="/portfolio?{{ vqs }}">{{ name }}</a>{% endfor %}{% endif %}
+  <form method="post" action="/portfolio/views" class="flex gap-1">
+    <input type="hidden" name="qs" value="{{ qs }}">
+    <input name="name" placeholder="Save current filters as…" class="border rounded px-1 py-0.5">
+    <button class="underline">Save</button>
+  </form>
+</div>
+
+<form method="post" action="/portfolio/bulk">
+{% if is_editor(user) %}
+<div class="flex flex-wrap gap-2 items-end bg-white p-3 rounded shadow mb-3">
+  <span class="text-slate-500">Bulk edit selected:</span>
+  <label>Tier {{ select('tier', TIERS.items()|list, '') }}</label>
+  <label>Path {{ select('path', PATHS.items()|list, '') }}</label>
+  <label>Support owner <input name="support_owner" class="border rounded px-1 py-0.5 w-32"></label>
+  <button class="bg-slate-900 text-white rounded px-3 py-1">Apply</button>
+</div>
+{% endif %}
+<div class="overflow-x-auto bg-white rounded shadow">
+<table class="w-full text-left">
+  <thead class="bg-slate-100 text-xs uppercase text-slate-600">
+    <tr>{% if is_editor(user) %}<th class="p-2"></th>{% endif %}
+      {% for key, label, is_fin in columns %}{% if fin or not is_fin %}<th class="p-2">{{ label }}</th>{% endif %}{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="border-t hover:bg-slate-50 {{ 'bg-amber-50' if r.hold }}">
+      {% if is_editor(user) %}<td class="p-2"><input type="checkbox" name="ids" value="{{ r.id }}"></td>{% endif %}
+      <td class="p-2"><a class="text-blue-700 underline" href="/customers/{{ r.id }}">{{ r.name }}</a>
+        {% if r.flags %}<span title="{{ r.flags|join(', ') }}" class="text-amber-600">&#9873;</span>{% endif %}</td>
+      <td class="p-2">{{ r.scope }}</td>
+      <td class="p-2">{{ TIERS.get(r.tier, '') }}</td>
+      <td class="p-2">{{ PATHS.get(r.path, '') }}</td>
+      <td class="p-2">{{ STAGE_LABELS[r.stage] }}</td>
+      <td class="p-2">{{ 'HOLD' if r.hold }}</td>
+      <td class="p-2">{{ r.rep or '' }}</td>
+      <td class="p-2">{{ r.pm or '' }}</td>
+      <td class="p-2">{{ r.open_tm }}</td>
+      {% if fin %}
+      <td class="p-2">{{ r.po_balance|money }}</td>
+      <td class="p-2">{{ r.po_asof|date }}</td>
+      <td class="p-2">{{ r.renewal|date }}</td>
+      {% endif %}
+      <td class="p-2">{{ r.migration or '' }}</td>
+      <td class="p-2 max-w-xs truncate">{{ r.next_step or '' }}</td>
+      <td class="p-2">{{ r.next_due|date }}</td>
+      <td class="p-2">{{ r.unverified or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td class="p-4 text-slate-500" colspan="20">No customers match. Load data on the Imports screen.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</form>
+{% endblock %}

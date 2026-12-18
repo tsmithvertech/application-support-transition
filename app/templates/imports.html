@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-lg font-semibold mb-3">Imports</h1>
+<form method="post" action="/imports/upload" enctype="multipart/form-data" class="bg-white rounded shadow p-4 flex flex-wrap gap-3 items-end mb-4">
+  <label>Source
+    <select name="source" class="border rounded px-1 py-1">{% for k, (label, _) in sources.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>File (.xlsx, .csv, or a .zip of them)<br><input type="file" name="file" accept=".xlsx,.csv,.zip" required></label>
+  <button class="bg-slate-900 text-white rounded px-3 py-1.5">Upload and map columns</button>
+</form>
+<p class="text-slate-600 mb-3">Every import is a dry run first. Nothing is written until you commit from the preview. Verified fields are never overwritten; a differing value becomes a conflict in the review queue.</p>
+<table class="w-full text-left bg-white rounded shadow">
+  <thead class="text-xs uppercase text-slate-600"><tr><th class="p-2">#</th><th>When</th><th>Source</th><th>File</th><th>Status</th><th>Result</th><th></th></tr></thead>
+  {% for r in runs %}
+  <tr class="border-t"><td class="p-2">{{ r.id }}</td><td>{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ r.source }}</td><td>{{ r.file_name }}</td><td>{{ r.status }}</td>
+    <td>{{ r.counts or '' }}</td>
+    <td>{% if r.status == 'committed' %}{% if r.errors %}<a class="underline" href="/imports/{{ r.id }}/errors.csv">errors.csv</a>{% endif %}
+        {% else %}<a class="underline" href="/imports/{{ r.id }}/map">continue</a>{% endif %}</td></tr>
+  {% else %}<tr><td class="p-3 text-slate-500" colspan="7">No imports yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

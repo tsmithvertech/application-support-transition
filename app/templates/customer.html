@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cv, verify_btn, select %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+{% set inp = "border rounded px-1 py-0.5" %}
+<div class="bg-white rounded shadow p-4 mb-3">
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="text-xl font-semibold">{{ c.name }}</h1>
+    <span class="px-2 py-0.5 rounded bg-slate-200">{{ STAGE_LABELS[c.stage] }}</span>
+    {% if c.tier %}<span class="px-2 py-0.5 rounded bg-slate-100">{{ TIERS[c.tier] }}</span>{% endif %}
+    {% if c.path %}<span class="px-2 py-0.5 rounded bg-slate-100">{{ PATHS[c.path] }}</span>{% endif %}
+    {% if c.hold %}<span class="px-2 py-0.5 rounded bg-amber-200 text-amber-900">ON HOLD: {{ c.hold_reason or 'no reason recorded' }}</span>{% endif %}
+    {% if c.outcome %}<span class="px-2 py-0.5 rounded bg-green-200 text-green-900">{{ outcomes[c.outcome][0] }}</span>{% endif %}
+    <span class="px-2 py-0.5 rounded {{ 'bg-red-100 text-red-800' if c.scope == 'undecided' else 'bg-slate-100' }}">scope: {{ c.scope }}</span>
+  </div>
+  {% if c.flags %}<p class="mt-2 text-amber-700">Data flags: {{ c.flags|map('label')|join(', ') }}</p>{% endif %}
+  <div class="flex gap-1 mt-3 border-b">
+    {% for t in tabs %}
+    <a href="/customers/{{ c.id }}?tab={{ t }}" class="px-3 py-1.5 -mb-px border-b-2 {{ 'border-slate-900 font-semibold' if t == tab else 'border-transparent text-slate-600' }}">{{ t|capitalize }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="bg-white rounded shadow p-4 space-y-4">
+
+{# ------------------------------------------------------------ OVERVIEW #}
+{% if tab == 'overview' %}
+  <section>
+    <h2 class="font-semibold mb-1">Commercial position</h2>
+    {% if fin %}
+    <table class="text-left">
+      {% for a in c.agreements %}
+      <tr><td class="pr-4">PO {{ a.po_number or '—' }}</td>
+        <td class="pr-4">balance {{ cv(a.remaining_balance|money if a.remaining_balance is not none else none, vs, 'agreement', a.id, 'remaining_balance') }}
+          {% if a.balance_as_of %}as of {{ a.balance_as_of|date }}{% if (today - a.balance_as_of).days > stale_days %} <span class="text-red-600">stale</span>{% endif %}{% endif %}</td>
+        <td class="pr-4">rate {{ cv(a.hourly_rate|money if a.hourly_rate is not none else none, vs, 'agreement', a.id, 'hourly_rate') }}</td>
+        <td>renewal {{ cv(a.renewal_date|date if a.renewal_date else none, vs, 'agreement', a.id, 'renewal_date') }}</td></tr>
+      {% else %}<tr><td class="text-slate-500">No agreements recorded.</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="text-slate-500">Financial fields are hidden for your role.</p>{% endif %}
+    <p class="mt-2 text-slate-500">Computed offer: arrives with Phase 2 (price book and policies are empty, so every offer would read <em>not computable</em>).</p>
+  </section>
+
+  <section>
+    <h2 class="font-semibold mb-1">Open confirmations ({{ unverified|length }})</h2>
+    {% for et, eid, field, label in unverified %}
+      <div>{{ label }} {% if editor %}{{ verify_btn(c.id, et, eid, field, 'overview') }}{% endif %}</div>
+    {% else %}<p class="text-slate-500">Nothing waiting.</p>{% endfor %}
+    {% for x in conflicts %}
+      <div class="text-red-700 mt-1">Conflict on {{ x.field }}: “{{ x.value_a }}” ({{ x.source_a }}) vs “{{ x.value_b }}” ({{ x.source_b }}). <a class="underline" href="/review">Resolve in review queue</a></div>
+    {% endfor %}
+  </section>
+
+  <section>
+    <h2 class="font-semibold mb-1">Next step</h2>
+    <p>{{ c.next_step or '—' }} {% if c.next_step_owner %}· {{ c.next_step_owner }}{% endif %} {% if c.next_step_due %}· due {{ c.next_step_due|date }}{% endif %}</p>
+  </section>
+
+  {% if editor %}
+  <section>
+    <h2 class="font-semibold mb-1">Triage and record</h2>
+    <p class="text-slate-500 mb-1">Suggestions (rule proposed, not approved): tier <b>{{ TIERS[s_tier[0]] }}</b> ({{ s_tier[1] }}); path <b>{{ PATHS.get(s_path[0], 'none') }}</b> ({{ s_path[1] }}).</p>
+    <form method="post" action="/customers/{{ c.id }}/update" class="grid grid-cols-2 gap-3 max-w-4xl">
+      <label>Scope {{ select('scope', [('in','in'),('out','out'),('undecided','undecided')], c.scope, false) }}</label>
+      <label>Scope reason <input name="scope_reason" value="{{ c.scope_reason or '' }}" class="{{ inp }} w-full"></label>
+      <label>Tier {{ select('tier', TIERS.items()|list, c.tier) }}</label>
+      <label>Path {{ select('path', PATHS.items()|list, c.path) }}</label>
+      <label class="col-span-2">Override / triage note <input name="triage_note" value="{{ c.triage_note or '' }}" class="{{ inp }} w-full"></label>
+      <label><input type="checkbox" name="triage_confirmed" {{ 'checked' if c.triage_confirmed }}> Triage confirmed by a person</label>
+      <label><input type="checkbox" name="hold" {{ 'checked' if c.hold }}> On hold</label>
+      <label class="col-span-2">Hold reason <input name="hold_reason" value="{{ c.hold_reason or '' }}" class="{{ inp }} w-full"></label>
+      <label>Sales rep {{ cv(c.sales_rep, vs, 'customer', c.id, 'sales_rep') }}{% if c.sales_rep and ('customer', c.id, 'sales_rep') not in vs %} {{ verify_btn(c.id, 'customer', c.id, 'sales_rep', 'overview') }}{% endif %}<input name="sales_rep" value="{{ c.sales_rep or '' }}" class="{{ inp }} w-full"></label>
+      <label>PM {{ cv(c.pm, vs, 'customer', c.id, 'pm') }}{% if c.pm and ('customer', c.id, 'pm') not in vs %} {{ verify_btn(c.id, 'customer', c.id, 'pm', 'overview') }}{% endif %}<input name="pm" value="{{ c.pm or '' }}" class="{{ inp }} w-full"></label>
+      <label>Support owner <input name="support_owner" value="{{ c.support_owner or '' }}" class="{{ inp }} w-full"></label>
+      <label>Handling level {{ select('handling_level', [('customer','customer'),('project','project / site')], c.handling_level, false) }}</label>
+      <label>Next step <input name="next_step" value="{{ c.next_step or '' }}" class="{{ inp }} w-full"></label>
+      <label>Owner <input name="next_step_owner" value="{{ c.next_step_owner or '' }}" class="{{ inp }} w-full"></label>
+      <label>Due <input type="date" name="next_step_due" value="{{ c.next_step_due|date }}" class="{{ inp }}"></label>
+      <label class="col-span-2">Notes <textarea name="notes" rows="3" class="{{ inp }} w-full">{{ c.notes or '' }}</textarea></label>
+      <div class="col-span-2"><button class="bg-slate-900 text-white rounded px-3 py-1">Save</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2 class="font-semibold mb-1">Stage</h2>
+    <form method="post" action="/customers/{{ c.id }}/stage" class="flex flex-wrap gap-2 items-end">
+      <label>Move to {{ select('target', STAGES, next_stage or c.stage, false) }}</label>
+      {% if user.role == 'admin' %}<label>Admin override reason <input name="override_reason" class="{{ inp }}"></label>{% endif %}
+      <button class="bg-slate-900 text-white rounded px-3 py-1">Move</button>
+    </form>
+    {% if missing %}<p class="mt-1 text-amber-700">To reach “{{ STAGE_LABELS[next_stage] }}”: {{ missing|join('; ') }}.</p>{% endif %}
+    <ul class="mt-2 text-slate-600">{% for h in history %}<li>{{ h.at.strftime('%Y-%m-%d') }}: {{ h.before.stage|label }} &rarr; {{ h.after.stage|label }}{% if h.note %} ({{ h.note }}){% endif %}</li>{% endfor %}</ul>
+  </section>
+
+  <section>
+    <h2 class="font-semibold mb-1">Outcome</h2>
+    <form method="post" action="/customers/{{ c.id }}/outcome" class="grid grid-cols-2 gap-2 max-w-3xl">
+      <label>Outcome {{ select('outcome', outcome_opts, c.outcome) }}</label><span></span>
+      {% set od = c.outcome_data or {} %}
+      <label>Subscription type <input name="o_subscription_type" value="{{ od.subscription_type or '' }}" class="{{ inp }} w-full"></label>
+      <label>Start date <input type="date" name="o_start_date" value="{{ od.start_date or '' }}" class="{{ inp }}"></label>
+      <label>Annual value <input name="o_annual_value" value="{{ od.annual_value or '' }}" class="{{ inp }} w-full"></label>
+      <label>Document reference <input name="o_doc_ref" value="{{ od.doc_ref or '' }}" class="{{ inp }} w-full"></label>
+      <label>Expected PO exhaustion <input type="date" name="o_expected_exhaustion" value="{{ od.expected_exhaustion or '' }}" class="{{ inp }}"></label>
+      <label>Re-contact date <input type="date" name="o_recontact_date" value="{{ od.recontact_date or '' }}" class="{{ inp }}"></label>
+      <label>Hand-off owner (MSSP) <input name="o_handoff_owner" value="{{ od.handoff_owner or '' }}" class="{{ inp }} w-full"></label>
+      <label>Close-out reason <input name="o_reason" value="{{ od.reason or '' }}" class="{{ inp }} w-full"></label>
+      <div class="col-span-2"><button class="bg-slate-900 text-white rounded px-3 py-1">Record outcome</button>
+        <span class="text-slate-500">Leave outcome blank to clear.</span></div>
+    </form>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2 class="font-semibold mb-1">Freshdesk migration</h2>
+    {% set fd = c.freshdesk %}
+    <p class="text-slate-600">Portal: {{ fd.portal_type|label if fd and fd.portal_type else '—' }} · agent access today: {{ 'yes' if fd and fd.has_agent_access else ('no' if fd and fd.has_agent_access is false else 'unknown') }} · contacts: {{ fd.contact_count if fd else 0 }}</p>
+    {% if can_migration %}
+    <form method="post" action="/customers/{{ c.id }}/migration" class="flex flex-wrap gap-2 items-end mt-1">
+      <label>Portal {{ select('portal_type', [('dedicated','dedicated'),('shared','shared'),('remote_support','remote support')], fd.portal_type if fd else '') }}</label>
+      <label>Agent access {{ select('has_agent_access', [('yes','yes'),('no','no')], ('yes' if fd.has_agent_access else ('no' if fd.has_agent_access is false else '')) if fd else '') }}</label>
+      <label>Migration status <input name="migration_status" value="{{ fd.migration_status if fd and fd.migration_status else '' }}" class="{{ inp }}"></label>
+      <label>New-portal invite <input type="date" name="invite_date" value="{{ fd.invite_date|date if fd else '' }}" class="{{ inp }}"></label>
+      <label>Old URL retired <input type="date" name="old_url_retired" value="{{ fd.old_url_retired|date if fd else '' }}" class="{{ inp }}"></label>
+      <button class="bg-slate-900 text-white rounded px-3 py-1">Save</button>
+    </form>{% endif %}
+  </section>
+
+  {% if user.role in ('sales', 'admin', 'editor') and not c.sales_briefed_at %}
+  <form method="post" action="/customers/{{ c.id }}/ack-brief"><button class="underline">I have read the brief and acknowledge it</button>
+    <span class="text-slate-500">(The brief itself is generated in Phase 2.)</span></form>
+  {% elif c.sales_briefed_at %}<p class="text-slate-500">Brief acknowledged {{ c.sales_briefed_at.strftime('%Y-%m-%d') }}.</p>{% endif %}
+
+{# ------------------------------------------------------------ PROJECTS #}
+{% elif tab == 'projects' %}
+  <table class="w-full text-left">
+    <thead class="text-xs uppercase text-slate-600"><tr><th>Project</th><th>Name</th><th>Type</th><th>Dept</th><th>Billing</th><th>Status</th><th>Ends</th>{% if fin %}<th>Value</th>{% endif %}<th>PM</th><th>Rep</th><th>Flags</th></tr></thead>
+    {% for p in c.projects %}
+    <tr class="border-t"><td class="py-1">{{ p.project_number }}</td><td>{{ p.name or '' }}</td><td>{{ p.type or '' }}</td><td>{{ p.department or '' }}</td><td>{{ p.billing_type or '' }}</td><td>{{ p.status or '' }}</td><td>{{ p.end_date|date }}</td>{% if fin %}<td>{{ p.contract_value|money }}</td>{% endif %}<td>{{ p.pm or '' }}</td><td>{{ p.rep or '' }}</td><td class="text-amber-700">{{ p.flags|map('label')|join(', ') }}</td></tr>
+    {% else %}<tr><td class="text-slate-500 py-2">No projects.</td></tr>{% endfor %}
+  </table>
+
+{# ------------------------------------------------------------ CONTACTS #}
+{% elif tab == 'contacts' %}
+  <table class="w-full text-left">
+    <thead class="text-xs uppercase text-slate-600"><tr><th>Name</th><th>Title</th><th>Email</th><th>Phone</th><th>Role</th><th>Source</th><th>Freshdesk</th><th></th></tr></thead>
+    {% for k in c.contacts %}
+    <tr class="border-t align-top">
+      {% if editor %}
+      <form method="post" action="/customers/{{ c.id }}/contacts/{{ k.id }}">
+      <td><input name="name" value="{{ k.name or '' }}" class="{{ inp }} w-36"> {% if ('contact', k.id, 'record') not in vs %}<span class="text-amber-600 text-xs">(confirm)</span>{% endif %}</td>
+      <td><input name="title" value="{{ k.title or '' }}" class="{{ inp }} w-32"></td>
+      <td><input name="email" value="{{ k.email or '' }}" class="{{ inp }} w-48"></td>
+      <td><input name="phone" value="{{ k.phone or '' }}" class="{{ inp }} w-28"></td>
+      <td>{{ select('role', [('user','user'),('commercial','commercial'),('executive','executive')], k.role, false) }}
+          <label class="text-xs"><input type="checkbox" name="primary" {{ 'checked' if k.primary }}>primary</label></td>
+      <td class="text-xs text-slate-500">{{ k.source or '' }}</td><td>{{ 'yes' if k.freshdesk_contact }}</td>
+      <td><button class="underline">save</button></form>{% if ('contact', k.id, 'record') not in vs %} {{ verify_btn(c.id, 'contact', k.id, 'record', 'contacts') }}{% endif %}</td>
+      {% else %}
+      <td>{{ cv(k.name or k.email, vs, 'contact', k.id, 'record') }}</td><td>{{ k.title or '' }}</td><td>{{ k.email or '' }}</td><td>{{ k.phone or '' }}</td><td>{{ k.role }}</td><td>{{ k.source or '' }}</td><td>{{ 'yes' if k.freshdesk_contact }}</td><td></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% if editor %}
+  <h3 class="font-semibold mt-3">Add contact</h3>
+  <form method="post" action="/customers/{{ c.id }}/contacts/new" class="flex flex-wrap gap-2">
+    <input name="name" placeholder="Name" class="{{ inp }}"><input name="title" placeholder="Title" class="{{ inp }}"><input name="email" placeholder="Email" class="{{ inp }}"><input name="phone" placeholder="Phone" class="{{ inp }}">
+    {{ select('role', [('user','user'),('commercial','commercial'),('executive','executive')], 'user', false) }}
+    <button class="bg-slate-900 text-white rounded px-3 py-1">Add</button>
+  </form>{% endif %}
+
+{# ------------------------------------------------------------ AGREEMENTS #}
+{% elif tab == 'agreements' %}
+  {% if not fin %}<p class="text-slate-500">Financial fields are hidden for your role.</p>
+  {% else %}
+  {% for a in c.agreements %}
+  <form method="post" action="/customers/{{ c.id }}/agreements/{{ a.id }}" class="border rounded p-3 mb-3 grid grid-cols-4 gap-2">
+    {% include "_agreement_fields.html" %}
+    {% if editor %}<div class="col-span-4"><button class="bg-slate-900 text-white rounded px-3 py-1">Save agreement</button>
+      {% for f, lbl in tracked.agreement.items() %}{% if (a[f] is not none) and ('agreement', a.id, f) not in vs %} {{ verify_btn(c.id, 'agreement', a.id, f, 'agreements') }}<span class="text-xs">{{ lbl }}</span>{% endif %}{% endfor %}</div>{% endif %}
+  </form>
+  {% else %}<p class="text-slate-500">No agreements.</p>{% endfor %}
+  {% if editor %}
+  <h3 class="font-semibold">Add agreement</h3>
+  {% set a = none %}
+  <form method="post" action="/customers/{{ c.id }}/agreements/new" class="border rounded p-3 grid grid-cols-4 gap-2">
+    {% include "_agreement_fields.html" %}
+    <div class="col-span-4"><button class="bg-slate-900 text-white rounded px-3 py-1">Add</button></div>
+  </form>{% endif %}
+  {% endif %}
+
+{# ------------------------------------------------------------ PLAN / COMMS #}
+{% elif tab == 'plan' %}
+  <p class="text-slate-600">Plan generation, the sales brief and the approval flow are Phase 2. Offer math is already in <code>app/offer_math.py</code>; it needs the price book and policies in Settings.</p>
+{% elif tab == 'communications' %}
+  <p class="text-slate-600">Communication drafting, approval and “mark as sent” are Phase 2. Rule already in the data model: nothing can be marked sent until the Freshdesk go-live and migration-completion dates are set ({{ 'both set' if dates_set else 'not set yet, so sending is blocked' }}).</p>
+
+{# ------------------------------------------------------------ ACTIVITY #}
+{% elif tab == 'activity' %}
+  {% if can_log %}
+  <form method="post" action="/customers/{{ c.id }}/activity" class="grid grid-cols-3 gap-2 max-w-3xl">
+    <label>Type {{ select('type', [('call','call'),('meeting','meeting'),('email','email'),('note','note'),('decision','decision')], 'call', false) }}</label>
+    <label>Date <input type="date" name="date" value="{{ today|date }}" class="{{ inp }}"></label>
+    <label>People <input name="people" class="{{ inp }} w-full"></label>
+    <label class="col-span-3">Summary / outcome <textarea name="summary" rows="2" class="{{ inp }} w-full"></textarea></label>
+    <label>Next step <input name="next_step" class="{{ inp }} w-full"></label>
+    <label>Owner <input name="next_step_owner" class="{{ inp }} w-full"></label>
+    <label>Due <input type="date" name="next_step_due" class="{{ inp }}"></label>
+    <div><button class="bg-slate-900 text-white rounded px-3 py-1">Log</button></div>
+  </form>{% endif %}
+  <ul class="mt-3 space-y-2">
+  {% for a in c.activities %}
+    <li class="border-t pt-2"><b>{{ a.date|date }}</b> · {{ a.type }}{% if a.people %} · {{ a.people }}{% endif %}<br>{{ a.summary or '' }}
+      {% if a.next_step %}<br><span class="text-slate-500">Next: {{ a.next_step }} ({{ a.next_step_owner or 'unassigned' }}{% if a.next_step_due %}, due {{ a.next_step_due|date }}{% endif %})</span>{% endif %}</li>
+  {% else %}<li class="text-slate-500">Nothing logged.</li>{% endfor %}
+  </ul>
+
+{# ------------------------------------------------------------ CLOSEOUT #}
+{% elif tab == 'closeout' %}
+  {% for p in c.projects %}
+  <form method="post" action="/customers/{{ c.id }}/projects/{{ p.id }}" class="border rounded p-3 mb-3">
+    <h3 class="font-semibold">{{ p.project_number }} {{ p.name or '' }}</h3>
+    <label>Disposition {{ select('disposition', [('converted','converted'),('po_exhausted','PO exhausted'),('credited','credited to subscription'),('cancelled','cancelled')], p.disposition) }}</label>
+    {% set co = p.closeout or {} %}
+    {% for key, label in CLOSEOUT_ITEMS if key != 'disposition' %}
+    <div><label><input type="checkbox" name="c_{{ key }}" {{ 'checked' if (co.get(key) or {}).get('done') }} {{ 'disabled' if not editor }}> {{ label }}</label>
+      {% if key == 'netsuite_closed' %}<input type="date" name="d_{{ key }}" value="{{ (co.get(key) or {}).get('date', '') }}" class="{{ inp }}">{% endif %}
+      {% if (co.get(key) or {}).get('done') %}<span class="text-xs text-slate-500">{{ co[key].by }} {{ co[key].date }}</span>{% endif %}</div>
+    {% endfor %}
+    {% if editor %}<button class="mt-2 bg-slate-900 text-white rounded px-3 py-1">Save</button>{% endif %}
+  </form>
+  {% else %}<p class="text-slate-500">No projects.</p>{% endfor %}
+{% endif %}
+</div>
+{% endblock %}

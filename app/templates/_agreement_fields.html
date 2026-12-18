@@ -1,0 +1,19 @@
+{% set inp = "border rounded px-1 py-0.5 w-full" %}
+{% macro f(label, name, value, type='text') %}
+<label class="block">{{ label }}<input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}" class="{{ inp }}" {{ 'disabled' if not editor }}></label>
+{% endmacro %}
+{{ f('PO number', 'po_number', a.po_number if a else '') }}
+{{ f('Document reference', 'doc_ref', a.doc_ref if a else '') }}
+{{ f('Value', 'value', a.value if a else '') }}
+{{ f('Remaining balance', 'remaining_balance', a.remaining_balance if a else '') }}
+{{ f('Balance as of', 'balance_as_of', a.balance_as_of|date if a else '', 'date') }}
+{{ f('Hourly rate', 'hourly_rate', a.hourly_rate if a else '') }}
+{{ f('Rate year', 'rate_year', a.rate_year if a else '') }}
+{{ f('Renewal date', 'renewal_date', a.renewal_date|date if a else '', 'date') }}
+<label class="block">Active
+  <select name="active" class="{{ inp }}" {{ 'disabled' if not editor }}>
+    <option value=""></option>
+    <option value="yes" {{ 'selected' if a and a.active is true }}>yes</option>
+    <option value="no" {{ 'selected' if a and a.active is false }}>no</option>
+  </select></label>
+<label class="block col-span-3">Terms notes<input name="terms_notes" value="{{ a.terms_notes if a and a.terms_notes else '' }}" class="{{ inp }}" {{ 'disabled' if not editor }}></label>
